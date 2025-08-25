@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PaketTracker - Sistem Cek Resi Paket</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .page {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .page.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tracking-timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        .tracking-timeline::before {
+            content: '';
+            position: absolute;
+            left: 11px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #e5e7eb;
+        }
+        .tracking-step {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        .tracking-step::before {
+            content: '';
+            position: absolute;
+            left: -30px;
+            top: 5px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid #e5e7eb;
+        }
+        .tracking-step.completed::before {
+            background: #10b981;
+            border-color: #10b981;
+        }
+        .tracking-step.current::before {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Loading Screen -->
+    <div id="loading" class="fixed inset-0 bg-white flex items-center justify-center z-50">
+        <div class="text-center">
+            <div class="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p class="text-gray-600 font-semibold">Memuat aplikasi...</p>
+        </div>
+    </div>
+
+    <!-- Navigation Bar -->
+    <nav id="navbar" class="bg-white shadow-lg hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <h1 class="text-xl font-bold text-blue-600">PaketTracker</h1>
+                    </div>
+                    <div class="hidden md:ml-6 md:flex md:space-x-8">
+                        <a href="#" onclick="showPage('dashboard')" class="text-gray-700 hover:text-blue-600 px-3 py-2 text-sm font-medium">Dashboard</a>
+                        <a href="#" onclick="showPage('tracking')" class="text-gray-700 hover:text-blue-600 px-3 py-2 text-sm font-medium">Cek Resi</a>
+                        <a href="#" onclick="showPage('admin')" class="text-gray-700 hover:text-blue-600 px-3 py-2 text-sm font-medium">Admin</a>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <span id="userName" class="text-gray-700 mr-4 text-sm"></span>
+                    <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm">
+                        <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Login Page -->
+    <div id="login" class="page active">
+        <div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4 sm:px-6 lg:px-8">
+            <div class="max-w-md w-full space-y-8 bg-white p-10 rounded-xl shadow-2xl">
+                <div>
+                    <div class="mx-auto h-32 w-32 bg-blue-100 rounded-full flex items-center justify-center mb-6">
+                        <i class="fas fa-box text-blue-600 text-6xl"></i>
+                    </div>
+                    <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900">
+                        PaketTracker
+                    </h2>
+                    <p class="mt-2 text-center text-sm text-gray-600">
+                        Sistem Cek Resi Paket Terintegrasi
+                    </p>
+                </div>
+                <form class="mt-8 space-y-6" onsubmit="handleLogin(event)">
+                    <div class="rounded-md shadow-sm -space-y-px">
+                        <div>
+                            <label for="email" class="sr-only">Email</label>
+                            <input id="email" name="email" type="email" required class="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm" placeholder="Email address">
+                        </div>
+                        <div>
+                            <label for="password" class="sr-only">Password</label>
+                            <input id="password" name="password" type="password" required class="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm" placeholder="Password">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <input id="remember-me" name="remember-me" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            <label for="remember-me" class="ml-2 block text-sm text-gray-900">
+                                Ingat saya
+                            </label>
+                        </div>
+
+                        <div class="text-sm">
+                            <a href="#" class="font-medium text-blue-600 hover:text-blue-500">
+                                Lupa password?
+                            </a>
+                        </div>
+                    </div>
+
+                    <div>
+                        <button type="submit" class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-200">
+                            <span class="absolute left-0 inset-y-0 flex items-center pl-3">
+                                <i class="fas fa-lock text-blue-300 group-hover:text-blue-200"></i>
+                            </span>
+                            Masuk ke Sistem
+                        </button>
+                    </div>
+
+                    <div class="text-center">
+                        <p class="text-sm text-gray-600">
+                            Demo login: yusrigaming710@gmail.com / yusril123
+                        </p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard Page -->
+    <div id="dashboard" class="page">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="mb-8">
+                <h1 class="text-3xl font-bold text-gray-900">Dashboard</h1>
+                <p class="text-gray-600 mt-2">Selamat datang di sistem tracking paket</p>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-blue-100 rounded-lg">
+                            <i class="fas fa-box text-blue-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Total Paket</p>
+                            <p class="text-2xl font-bold text-gray-900">1,248</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-green-100 rounded-lg">
+                            <i class="fas fa-check-circle text-green-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Terkirim</p>
+                            <p class="text-2xl font-bold text-gray-900">984</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-yellow-100 rounded-lg">
+                            <i class="fas fa-truck text-yellow-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Dalam Perjalanan</p>
+                            <p class="text-2xl font-bold text-gray-900">187</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-red-100 rounded-lg">
+                            <i class="fas fa-exclamation-triangle text-red-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Menunggu</p>
+                            <p class="text-2xl font-bold text-gray-900">77</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Tracking -->
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h2 class="text-xl font-semibold text-gray-800">Tracking Terbaru</h2>
+                </div>
+                <div class="divide-y divide-gray-200">
+                    <div class="px-6 py-4 hover:bg-gray-50 cursor-pointer" onclick="showPage('tracking-result')">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-gray-900">RESI00123456789</p>
+                                <p class="text-sm text-gray-600">Jakarta → Bandung</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="px-3 py-1 bg-green-100 text-green-800 text-xs font-medium rounded-full">Terkirim</span>
+                                <p class="text-sm text-gray-600 mt-1">2 jam lalu</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="px-6 py-4 hover:bg-gray-50 cursor-pointer" onclick="showPage('tracking-result')">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-gray-900">RESI00987654321</p>
+                                <p class="text-sm text-gray-600">Surabaya → Yogyakarta</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-medium rounded-full">Dalam Perjalanan</span>
+                                <p class="text-sm text-gray-600 mt-1">5 jam lalu</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tracking Form Page -->
+    <div id="tracking" class="page">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-900">Cek Status Pengiriman</h1>
+                <p class="text-gray-600 mt-2">Masukkan nomor resi untuk melacak paket Anda</p>
+            </div>
+
+            <div class="bg-white rounded-lg shadow-lg p-8">
+                <form onsubmit="handleTracking(event)" class="space-y-6">
+                    <div>
+                        <label for="resiNumber" class="block text-sm font-medium text-gray-700 mb-2">
+                            Nomor Resi
+                        </label>
+                        <input 
+                            type="text" 
+                            id="resiNumber" 
+                            placeholder="Contoh: RESI00123456789" 
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="courier" class="block text-sm font-medium text-gray-700 mb-2">
+                            Kurir
+                        </label>
+                        <select 
+                            id="courier" 
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                        >
+                            <option value="">Pilih Kurir</option>
+                            <option value="jne">JNE</option>
+                            <option value="tiki">TIKI</option>
+                            <option value="pos">POS Indonesia</option>
+                            <option value="sicepat">SiCepat</option>
+                            <option value="jnt">J&T</option>
+                            <option value="ninja">Ninja Express</option>
+                            <option value="anter">Anterajh</option>
+                            <option value="lion">Lion Parcel</option>
+                        </select>
+                        </select>
+                        </select>
+                    </div>
+
+                    <button 
+                        type="submit" 
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition duration-200 flex items-center justify-center"
+                    >
+                        <i class="fas fa-search mr-2"></i>
+                        Lacak Paket
+                    </button>
+                </form>
+
+                <div class="mt-8 p-6 bg-blue-50 rounded-lg">
+                    <h3 class="font-semibold text-blue-800 mb-2">Tips Mencari Resi:</h3>
+                    <ul class="text-blue-700 text-sm space-y-1">
+                        <li>• Pastikan nomor resi sudah benar</li>
+                        <li>• Pilih kurir yang sesuai dengan pengiriman</li>
+                        <li>• Resi biasanya terdiri dari 10-15 digit angka/huruf</li>
+                        <li>• Cek email atau SMS dari kurir untuk mendapatkan nomor resi</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tracking Result Page -->
+    <div id="tracking-result" class="page">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+                <!-- Header -->
+                <div class="bg-gradient-to-r from-blue-600 to-blue-800 px-6 py-8 text-white">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h1 class="text-2xl font-bold">Status Pengiriman</h1>
+                            <p class="text-blue-100 mt-1" id="resultResiNumber">RESI00123456789</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-full" id="resultStatus">
+                                Terkirim
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Package Info -->
+                <div class="px-6 py-6 border-b border-gray-200">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="text-sm font-medium text-gray-600">Informasi Pengirim</h3>
+                            <p class="mt-1 text-gray-900">PT. Example Company</p>
+                            <p class="text-sm text-gray-600">Jl. Sudirman No. 123, Jakarta</p>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-medium text-gray-600">Informasi Penerima</h3>
+                            <p class="mt-1 text-gray-900">Budi Santoso</p>
+                            <p class="text-sm text-gray-600">Jl. Merdeka No. 45, Bandung</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tracking Timeline -->
+                <div class="px-6 py-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-6">Riwayat Pengiriman</h3>
+                    
+                    <div class="tracking-timeline">
+                        <div class="tracking-step completed">
+                            <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="font-medium text-green-800">Paket Terkirim</p>
+                                        <p class="text-sm text-green-600">Diterima oleh Budi Santoso</p>
+                                    </div>
+                                    <p class="text-sm text-green-600">14:30 • 12 Des 2024</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tracking-step completed">
+                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="font-medium text-blue-800">Sedang Diantar</p>
+                                        <p class="text-sm text-blue-600">Kurir menuju alamat tujuan</p>
+                                    </div>
+                                    <p class="text-sm text-blue-600">13:15 • 12 Des 2024</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tracking-step completed">
+                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="font-medium text-blue-800">Tiba di Hub Bandung</p>
+                                        <p class="text-sm text-blue-600">Paket sedang diproses untuk pengantaran</p>
+                                    </div>
+                                    <p class="text-sm text-blue-600">10:45 • 12 Des 2024</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tracking-step completed">
+                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="font-medium text-blue-800">Dalam Perjalanan</p>
+                                        <p class="text-sm text-blue-600">Berangkat dari Jakarta ke Bandung</p>
+                                    </div>
+                                    <p class="text-sm text-blue-600">08:00 • 12 Des 2024</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tracking-step completed">
+                            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="font-medium text-gray-800">Paket Diterima</p>
+                                        <p class="text-sm text-gray-600">Paket diterima di gudang Jakarta</p>
+                                    </div>
+                                    <p class="text-sm text-gray-600">16:30 • 11 Des 2024</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                    <div class="flex space-x-4">
+                        <button onclick="showPage('tracking')" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition duration-200">
+                            <i class="fas fa-search mr-2"></i>Cek Resi Lain
+                        </button>
+                        <button onclick="window.print()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200">
+                            <i class="fas fa-print mr-2"></i>Cetak Hasil
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Page -->
+    <div id="admin" class="page">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="mb-8">
+                <h1 class="text-3xl font-bold text-gray-900">Panel Admin</h1>
+                <p class="text-gray-600 mt-2">Kelola data pengiriman dan pengguna</p>
+            </div>
+
+            <!-- Admin Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white rounded-lg shadow p-6 hover:shadow-md transition-shadow duration-200 cursor-pointer">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-purple-100 rounded-lg">
+                            <i class="fas fa-users text-purple-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Total Pengguna</p>
+                            <p class="text-2xl font-bold text-gray-900">256</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6 hover:shadow-md transition-shadow duration-200 cursor-pointer">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-orange-100 rounded-lg">
+                            <i class="fas fa-shipping-fast text-orange-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Pengiriman Hari Ini</p>
+                            <p class="text-2xl font-bold text-gray-900">42</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-6 hover:shadow-md transition-shadow duration-200 cursor-pointer">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-red-100 rounded-lg">
+                            <i class="fas fa-exclamation-triangle text-red-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Masalah Pengiriman</p>
+                            <p class="text-2xl font-bold text-gray-900">8</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Content -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Quick Actions -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">Aksi Cepat</h3>
+                    <div class="space-y-3">
+                        <button class="w-full text-left px-4 py-3 bg-blue-50 hover:bg-blue-100 rounded-lg transition duration-200">
+                            <i class="fas fa-plus-circle text-blue-600 mr-3"></i>
+                            Tambah Pengiriman Baru
+                        </button>
+                        <button class="w-full text-left px-4 py-3 bg-green-50 hover:bg-green-100 rounded-lg transition duration-200">
+                            <i class="fas fa-user-plus text-green-600 mr-3"></i>
+                            Tambah Pengguna Baru
+                        </button>
+                        <button class="w-full text-left px-4 py-3 bg-yellow-50 hover:bg-yellow-100 rounded-lg transition duration-200">
+                            <i class="fas fa-chart-bar text-yellow-600 mr-3"></i>
+                            Lihat Laporan
+                        </button>
+                        <button class="w-full text-left px-4 py-3 bg-purple-50 hover:bg-purple-100 rounded-lg transition duration-200">
+                            <i class="fas fa-cog text-purple-600 mr-3"></i>
+                            Pengaturan Sistem
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">Aktivitas Terbaru</h3>
+                    <div class="space-y-4">
+                        <div class="flex items-center">
+                            <div class="p-2 bg-blue-100 rounded-full">
+                                <i class="fas fa-box text-blue-600 text-sm"></i>
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm font-medium text-gray-900">Pengiriman baru dibuat</p>
+                                <p class="text-xs text-gray-500">2 menit lalu</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="p-2 bg-green-100 rounded-full">
+                                <i class="fas fa-check text-green-600 text-sm"></i>
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm font-medium text-gray-900">Status pengiriman diupdate</p>
+                                <p class="text-xs text-gray-500">15 menit lalu</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="p-2 bg-yellow-100 rounded-full">
+                                <i class="fas fa-user text-yellow-600 text-sm"></i>
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm font-medium text-gray-900">Pengguna baru terdaftar</p>
+                                <p class="text-xs text-gray-500">1 jam lalu</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Info -->
+            <div class="mt-8 bg-white rounded-lg shadow p-6">
+                <h3 class="text-lg font-semibold text-gray-900 mb-4">Informasi Sistem</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <p class="text-sm text-gray-600">Versi Aplikasi</p>
+                        <p class="font-medium text-gray-900">v2.1.0</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-600">Server Status</p>
+                        <p class="font-medium text-green-600">Online</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-600">Terakhir Update</p>
+                        <p class="font-medium text-gray-900">12 Des 2024</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simulate loading
+        setTimeout(() => {
+            document.getElementById('loading').style.display = 'none';
+        }, 1500);
+
+        // Current user state
+        let currentUser = null;
+
+        // Show specific page
+        function showPage(pageId) {
+            // Hide all pages
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            // Show selected page
+            document.getElementById(pageId).classList.add('active');
+            
+            // Show navbar if not on login page
+            if (pageId !== 'login') {
+                document.getElementById('navbar').classList.remove('hidden');
+            } else {
+                document.getElementById('navbar').classList.add('hidden');
+            }
+        }
+
+        // Handle login
+        function handleLogin(event) {
+            event.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            // Simple validation (demo purposes)
+            if (email === 'admin@example.com' && password === 'admin123') {
+                currentUser = {
+                    name: 'Administrator',
+                    email: email,
+                    role: 'admin'
+                };
+                
+                document.getElementById('userName').textContent = currentUser.name;
+                showPage('dashboard');
+                
+                // Show success notification
+                alert('Login berhasil! Selamat datang ' + currentUser.name);
+            } else {
+                alert('Login gagal. Silakan coba lagi dengan email: admin@example.com dan password: admin123');
+            }
+        }
+
+        // Handle tracking form
+        function handleTracking(event) {
+            event.preventDefault();
+            const resiNumber = document.getElementById('resiNumber').value;
+            const courier = document.getElementById('courier').value;
+            
+            if (resiNumber && courier) {
+                // Update result page with tracking info
+                document.getElementById('resultResiNumber').textContent = resiNumber;
+                
+                // Simulate different statuses based on resi number
+                const statusElement = document.getElementById('resultStatus');
+                if (resiNumber.includes('001')) {
+                    statusElement.textContent = 'Terkirim';
+                    statusElement.className = 'px-4 py-2 bg-green-500 text-white text-sm font-medium rounded-full';
+                } else if (resiNumber.includes('002')) {
+                    statusElement.textContent = 'Dalam Perjalanan';
+                    statusElement.className = 'px-4 py-2 bg-yellow-500 text-white text-sm font-medium rounded-full';
+                } else {
+                    statusElement.textContent = 'Menunggu';
+                    statusElement.className = 'px-4 py-2 bg-red-500 text-white text-sm font-medium rounded-full';
+                }
+                
+                showPage('tracking-result');
+            } else {
+                alert('Silakan isi nomor resi dan pilih kurir');
+            }
+        }
+
+        // Logout function
+        function logout() {
+            currentUser = null;
+            showPage('login');
+            alert('Anda telah logout dari sistem');
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            showPage('login');
+        });
+    </script>
+</body>
+</html>
+
